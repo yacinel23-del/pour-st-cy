@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pour Stécy</title>
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pour Stécy">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#000;--card:#111;--txt:#fff;--mut:#9a9aa0;--line:#2a2a2e;--ok:#2e9e5b;--warn:#e08a1e;--err:#d64545}
+*{-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5rem 1.2rem 5rem;text-align:center;max-width:30rem;margin:0 auto;width:100%;box-sizing:border-box}
+h1{font-size:1.7rem;margin:.3rem 0}
+.sub{color:var(--mut);margin:.2rem 0 1.4rem;line-height:1.5}
+.btn{display:block;width:100%;padding:1.05rem;margin:.55rem 0;border:none;border-radius:1rem;font-size:1.2rem;cursor:pointer;background:#1d1d21;color:var(--txt)}
+.btn:active{transform:scale(.98)}
+.green{background:#2e9e5b}.orange{background:#e08a1e}.red{background:#d64545}
+.plain{background:#1d1d21}
+input{font:inherit;padding:.8rem;border-radius:.6rem;border:1px solid var(--line);background:var(--card);color:var(--txt);width:100%;box-sizing:border-box;text-align:center;font-size:1.3rem;letter-spacing:.3rem;margin:.4rem 0}
+input.small{font-size:.8rem;letter-spacing:0;color:var(--mut)}
+.link{background:none;border:none;color:#7aa2ff;font:inherit;cursor:pointer;padding:.4rem;font-size:.78rem}
+.code{font-size:2.2rem;letter-spacing:.5rem;background:var(--card);border:1px dashed #555;border-radius:1rem;padding:1rem;margin:.8rem 0;width:100%;box-sizing:border-box}
+.status{border-radius:1rem;padding:1.6rem 1rem;color:#fff;width:100%;box-sizing:border-box;margin:.6rem 0}
+.status .emo{font-size:3rem;display:block;margin-bottom:.5rem}
+.status .lbl{font-size:1.5rem}
+.sel{outline:3px solid #fff;outline-offset:2px}
+.err{color:#d64545;margin:.3rem 0}
+.boxlink{background:var(--card);border:1px solid var(--line);border-radius:.8rem;padding:.7rem;margin:.6rem 0;text-align:left}
+.boxlink .t{font-size:.75rem;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}
+.boxlink .u{font-size:.72rem;color:#7aa2ff;word-break:break-all;margin:.3rem 0;font-family:ui-monospace,Menlo,monospace}
+footer{position:fixed;bottom:0;left:0;right:0;padding:.6rem .8rem calc(.6rem + env(safe-area-inset-bottom));text-align:right;color:var(--mut);font-size:.75rem;background:linear-gradient(transparent,rgba(0,0,0,.85) 40%)}
+#heartOverlay{position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;z-index:10}
+#heartOverlay .box{text-align:center;max-width:22rem;padding:2rem 1.5rem}
+#heartOverlay .heart{font-size:6rem;display:block;animation:beat 1.3s infinite}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+#heartOverlay .msg{font-size:1.8rem;margin:1.4rem 0 1.8rem;color:#fff;line-height:1.45}
+#heartClose{background:none;border:1px solid #777;color:#fff;padding:.8rem 2.4rem;border-radius:1rem;font-size:1.1rem;cursor:pointer}
+.hist{width:100%;text-align:left}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:.2rem;font-size:.8rem;margin:.5rem 0}
+.cal span{display:block;border-radius:.4rem;padding:.3rem 0;text-align:center}
+.hrow{display:flex;gap:.6rem;align-items:center;padding:.4rem .2rem;border-bottom:1px solid var(--line);font-size:.92rem}
+#toast{position:fixed;bottom:3.4rem;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:.6rem 1rem;border-radius:.6rem;font-size:.85rem;z-index:20;max-width:90%}
+#banner{position:fixed;top:0;left:0;right:0;padding:.5rem 1rem;font-size:.8rem;z-index:30;text-align:center;display:none}
+#banner.warn{display:block;background:var(--warn);color:#000}
+#banner.err{display:block;background:var(--err);color:#fff}
+#banner.info{display:block;background:#1d1d21;color:var(--mut)}
+</style>
+</head>
+<body>
+<main id="app"><p class="sub">Chargement…</p></main>
+<footer>
+  Pour Stécy, fait par Yacine
+  <span id="diag"></span>
+  <button class="link" id="refreshBtn" title="Rafraîchir">↻</button>
+  <button class="link" id="roleLink" hidden>· changer de rôle</button>
+  <button class="link" id="resetLink">· réinitialiser</button>
+</footer>
+<div id="banner"></div>
+<script>
+/* ===== Reglages ===== */
+var KVDB="https://kvdb.io/";          /* service de synchro gratuit */
+var EMAIL="pourstecy.app@gmail.com";  /* adresse utilisee pour creer le coffre (peut etre n'importe laquelle) */
+var KEY="state";
+var HISTMAX=365;
+
+var A={
+ green:{bg:"#2e9e5b",emoji:"💚",label:"Viens vers moi",s:"g"},
+ orange:{bg:"#e08a1e",emoji:"🧡",label:"Doucement",s:"o"},
+ red:{bg:"#d64545",emoji:"🤍",label:"J'ai besoin d'espace",s:"r"}
+};
+var SHORT={g:"green",o:"orange",r:"red"};
+var PHRASES=["Je t'aime beaucoup ma princesse","Passe une bonne journée ma chérie","Tu me manques déjà","Merci pour tout, ma chérie","Tu illumines mes journées","Tu me rends heureux","Courage pour aujourd'hui, mon amour"];
+
+var app=document.getElementById("app");
+var B=null, state=null, roleMem=null, localMode=false, lastSync=0, busy=false;
+var startedAt=Date.now(), pollTimer=null, lastPhrase="";
+
+/* ===== Outils ===== */
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]})}
+function today(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function nowHM(){var d=new Date();return String(d.getHours()).padStart(2,"0")+"h"+String(d.getMinutes()).padStart(2,"0")}
+function makeCode(){var c="ACDEFGHJKLMNPQRTUVWXY3479",s="";for(var i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s}
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function diag(m){var d=document.getElementById("diag");if(d)d.textContent=m}
+function banner(kind,msg){var b=document.getElementById("banner");if(!kind){b.className="";b.textContent="";return}b.className=kind;b.textContent=msg}
+function toast(msg){var t=document.getElementById("toast");if(t)t.remove();t=document.createElement("div");t.id="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(function(){t.remove()},4000)}
+function getRole(){if(roleMem=="stecy"||roleMem=="yacine")return roleMem;var r=lsGet("pstecy-role");if(r=="stecy"||r=="yacine")return r;var h=location.hash;if(h=="#stecy")return "stecy";if(h=="#yacine")return "yacine";return null}
+function setRole(r){roleMem=r;lsSet("pstecy-role",r)}
+
+/* ===== Coffre (kvdb) ===== */
+function bucketFromURL(){
+  var m=location.search.match(/[?&]b=([A-Za-z0-9]+)/);
+  if(m)return m[1];
+  var b=lsGet("pstecy-bucket");
+  return b||null;
+}
+async function ensureBucket(){
+  var b=bucketFromURL();
+  if(b){B=b;return b}
+  banner("info","Création du coffre-fort…");
+  try{
+    var r=await fetch(KVDB,{method:"POST",body:"email="+encodeURIComponent(EMAIL)});
+    if(!r.ok)throw 0;
+    var id=(await r.text()).trim();
+    if(!/^[A-Za-z0-9]{6,}$/.test(id))throw 0;
+    B=id;lsSet("pstecy-bucket",id);
+    history.replaceState(null,"",location.pathname+"?b="+id);
+    return id;
+  }catch(e){goLocal("le coffre-fort est injoignable");return null}
+}
+function goLocal(why){
+  if(localMode)return;
+  localMode=true;
+  banner("warn","Mode local : "+why+". Les réponses restent sur cet appareil uniquement. Recharge la page pour retenter.");
+}
+async function pull(){
+  if(busy)return;
+  if(localMode){loadLocal();render();return}
+  if(!B)return;
+  busy=true;
+  try{
+    var r=await fetch(KVDB+B+"/"+KEY,{cache:"no-store"});
+    if(!r.ok)throw 0;
+    var txt=(await r.text()).trim();
+    state=txt?JSON.parse(txt):null;
+    lastSync=Date.now();
+    banner(null);
+    loadLocal();
+  }catch(e){goLocal("la synchro ne répond pas")}
+  busy=false;
+  if(localMode)loadLocal();
+  render();
+}
+async function push(){
+  saveLocal();
+  render();
+  if(localMode||!B||!state)return;
+  try{
+    var s=JSON.stringify(state);
+    while(s.length>15000&&state.h&&state.h.length>1){state.h.shift();s=JSON.stringify(state)}
+    var r=await fetch(KVDB+B+"/"+KEY,{method:"PUT",body:s});
+    if(!r.ok)throw 0;
+    lastSync=Date.now();
+    diagNote();
+  }catch(e){goLocal("la synchro ne répond pas")}
+}
+function loadLocal(){var v=lsGet("pstecy-state");if(v){try{state=JSON.parse(v)}catch(e){}}}
+function saveLocal(){if(state)lsSet("pstecy-state",JSON.stringify(state))}
+function diagNote(){
+  var t=lastSync?new Date(lastSync):null;
+  var hh=t?String(t.getHours()).padStart(2,"0")+"h"+String(t.getMinutes()).padStart(2,"0"):"—";
+  diag(" · coffre "+(B?esc(B.slice(0,4)):"local")+" · maj "+hh);
+}
+
+/* ===== Rythme de synchro (quota gratuit : 10 000 opérations/mois) ===== */
+function delayNow(){
+  var el=Date.now()-startedAt;
+  if(el<5*60000)return 20000;
+  if(el<15*60000)return 60000;
+  return 180000;
+}
+function schedule(){
+  if(pollTimer)clearTimeout(pollTimer);
+  pollTimer=setTimeout(function(){
+    if(!document.hidden&&!localMode)pull();
+    schedule();
+  },delayNow());
+}
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&!localMode)pull()});
+["click","keydown","touchstart"].forEach(function(ev){document.addEventListener(ev,function(){startedAt=Date.now()})});
+
+/* ===== Rendu ===== */
+function render(){
+  diagNote();
+  var role=getRole();
+  document.getElementById("roleLink").hidden=!(state&&state.p&&role);
+  if(!state||!state.c){app.innerHTML=createHTML();bindCreate();return}
+  if(!state.p){app.innerHTML=pairHTML();bindPair();return}
+  if(state.a&&state.d!==today()){
+    state.a=null;state.t=null;state.m=null;state.d=today();saveLocal();push();return
+  }
+  if(!role){app.innerHTML=roleHTML();bindRole();return}
+  if(role==="stecy"){app.innerHTML=stecyHTML();bindStecy()}
+  else{app.innerHTML=yacineHTML();}
+}
+
+function createHTML(){return '<h1>Pour Stécy 💛</h1><p class="sub">Bienvenue !<br>Appuie sur le bouton pour créer votre lien privé. Il s\'affichera à l\'écran suivant avec le code d\'invitation.</p><button class="btn plain" id="btnCreate">Créer notre lien</button>'}
+
+function pairHTML(){
+  return '<h1>Pour Stécy 💛</h1>'+
+   '<p class="sub">Code d\'invitation (une seule fois) :</p>'+
+   '<div class="code">'+esc(state.c)+'</div>'+
+   '<div class="boxlink"><div class="t">Lien à envoyer à Stécy — toujours avec le ?b= à la fin</div>'+
+   '<div class="u" id="shareUrl">'+esc(location.href)+'</div>'+
+   '<button class="btn plain" id="btnCopy" style="margin:0;padding:.7rem;font-size:1rem">Copier le lien</button></div>'+
+   '<p class="sub">Stécy le communique à Yacine une seule fois.<br>Yacine, tape-le ci-dessous puis valide.</p>'+
+   '<input id="codeInput" maxlength="8" placeholder="------" autocomplete="off" autocapitalize="characters">'+
+   '<button class="btn plain" id="btnJoin">Valider</button><p class="err" id="joinErr"></p>'
+}
+function roleHTML(){return '<h1>Qui es-tu ? 🤍</h1><p class="sub">Tu pourras changer de rôle plus tard, en bas à droite.</p><button class="btn green" data-role="stecy">Je suis Stécy</button><button class="btn plain" data-role="yacine">Je suis Yacine</button>'}
+
+function stecyHTML(){
+  var cur=(state.a&&state.d===today())?state.a:null;
+  var h='<h1>Salut Stécy 💛</h1><p class="sub">Comment te sens-tu aujourd\'hui ?<br>Ton choix s\'affiche sur le téléphone de Yacine, tu peux le changer à tout moment.</p>';
+  for(var k of ["green","orange","red"]){
+    h+='<button class="btn '+k+(cur===k?' sel':'')+'" data-a="'+k+'">'+A[k].emoji+' '+A[k].label+'</button>';
+  }
+  h+='<input id="msgInput" maxlength="120" placeholder="Tu peux aussi laisser un petit mot à Yacine (facultatif)"><button class="btn plain" id="btnMsg">Laisser le mot</button>';
+  return h;
+}
+
+function yacineHTML(){
+  if(state.a&&state.d===today()&&A[state.a]){
+    var a=A[state.a];
+    return '<h1>Stécy 💛</h1><div class="status" style="background:'+a.bg+'"><span class="emo">'+a.emoji+'</span><span class="lbl">'+a.label+'</span>'+
+      (state.t?'<div style="margin-top:.5rem;opacity:.9">répondu à '+esc(state.t)+'</div>':'')+
+      (state.m?'<div style="margin-top:.6rem;font-size:1.05rem">Son petit mot : « '+esc(state.m)+' »</div>':'')+
+      '</div>'+historyHTML()+'<p class="sub">Cette page se met à jour toute seule.</p>';
+  }
+  return '<h1>Stécy 💛</h1><p class="sub">Stécy n\'a pas encore répondu aujourd\'hui.<br>Aucune obligation 💛<br><small>Cette page se met à jour toute seule.</small></p>'+historyHTML();
+}
+
+var MOIS=["janv","févr","mars","avr","mai","juin","juil","août","sept","oct","nov","déc"];
+function frDate(ds){try{var p=String(ds).split("-");return parseInt(p[2],10)+" "+MOIS[parseInt(p[1],10)-1]}catch(e){return ds}}
+function historyHTML(){
+  var h=(state.h||[]).filter(function(e){return e&&SHORT[e[1]]});
+  if(!h.length)return '';
+  h=h.slice().sort(function(a,b){return String(b[0]).localeCompare(String(a[0]))});
+  var byDate={};h.forEach(function(e){byDate[e[0]]=SHORT[e[1]]});
+  var now=new Date(),y=now.getFullYear(),m=now.getMonth();
+  var startDow=(new Date(y,m,1).getDay()+6)%7;
+  var days=new Date(y,m+1,0).getDate();
+  var cells='';
+  for(var i=0;i<startDow;i++)cells+='<span></span>';
+  for(var d=1;d<=days;d++){
+    var ds=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+    var a=byDate[ds];
+    var st=a?("background:"+A[a].bg+";color:#fff"):(ds===today()?"outline:1px solid #555":"");
+    cells+='<span style="'+st+'">'+d+'</span>';
+  }
+  var rows=h.slice(0,30).map(function(e){
+    var a=A[SHORT[e[1]]];
+    return '<div class="hrow"><span>'+a.emoji+'</span><span style="flex:1;text-align:left">'+frDate(e[0])+'</span><span>'+a.label+'</span>'+(e[2]?'<small style="opacity:.65">'+esc(e[2])+'</small>':'')+'</div>';
+  }).join('');
+  return '<div class="hist"><h2 style="font-size:1rem;margin:1.1rem 0 .2rem;text-align:left">📅 Historique</h2><div class="cal">'+cells+'</div>'+rows+'</div>';
+}
+
+/* ===== Actions ===== */
+function bindCreate(){document.getElementById("btnCreate").onclick=function(){
+  state={c:makeCode(),p:0,a:null,d:today(),t:null,m:null,h:[]};push();
+}}
+function bindPair(){
+  var go=function(){
+    var v=(document.getElementById("codeInput").value||"").replace(/[^a-zA-Z0-9]/g,"").toUpperCase();
+    if(v===String(state.c).toUpperCase()){state.p=1;push();toast("C'est parti 💛")}
+    else document.getElementById("joinErr").textContent="Code incorrect, réessaie."
+  };
+  document.getElementById("btnJoin").onclick=go;
+  document.getElementById("codeInput").addEventListener("keydown",function(e){if(e.key==="Enter")go()});
+  var cp=document.getElementById("btnCopy");
+  if(cp)cp.onclick=function(){
+    var u=location.href;
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(function(){toast("Lien copié 💛")},function(){fallbackCopy(u)})}
+    else fallbackCopy(u);
+  };
+}
+function fallbackCopy(u){
+  var t=document.getElementById("shareUrl");
+  try{var r=document.createRange();r.selectNodeContents(t);var s=window.getSelection();s.removeAllRanges();s.addRange(r);toast("Lien sélectionné : copie-le");}catch(e){toast("Copie le lien affiché ci-dessus");}
+}
+function bindRole(){document.querySelectorAll("[data-role]").forEach(function(b){b.onclick=function(){setRole(b.dataset.role);render()}})}
+function bindStecy(){
+  document.querySelectorAll("[data-a]").forEach(function(b){
+    b.onclick=function(){
+      var ds=today();
+      var h=(state.h||[]).filter(function(e){return e&&e[0]!==ds});
+      h.push([ds,A[b.dataset.a].s,nowHM()]);
+      state.a=b.dataset.a;state.d=ds;state.t=nowHM();state.h=h.slice(-HISTMAX);
+      push();showHeart();
+    };
+  });
+  var mb=document.getElementById("btnMsg");
+  if(mb)mb.onclick=function(){
+    var v=(document.getElementById("msgInput").value||"").trim();
+    if(!v)return;
+    state.m=v;push();toast("Ton petit mot est chez Yacine 💛");
+  };
+}
+function pickPhrase(){
+  var i=Math.floor(Math.random()*PHRASES.length),g=0;
+  while(PHRASES.length>1&&PHRASES[i]===lastPhrase&&g<20){i=Math.floor(Math.random()*PHRASES.length);g++}
+  lastPhrase=PHRASES[i];return PHRASES[i];
+}
+function showHeart(){
+  var o=document.getElementById("heartOverlay");if(o)o.remove();
+  o=document.createElement("div");o.id="heartOverlay";
+  var box=document.createElement("div");box.className="box";
+  var h=document.createElement("span");h.className="heart";h.textContent="🤍";
+  var m=document.createElement("div");m.className="msg";m.textContent=pickPhrase();
+  var b=document.createElement("button");b.id="heartClose";b.textContent="Fermer";
+  box.appendChild(h);box.appendChild(m);box.appendChild(b);o.appendChild(box);document.body.appendChild(o);
+  b.onclick=function(){o.remove()};
+  o.addEventListener("click",function(e){if(e.target===o)o.remove()});
+}
+
+/* ===== Démarrage ===== */
+(async function(){
+  await ensureBucket();
+  await pull();
+  render();
+  document.getElementById("refreshBtn").onclick=function(){startedAt=Date.now();localMode=false;banner(null);pull()};
+  document.getElementById("roleLink").onclick=function(){roleMem=null;lsSet("pstecy-role","");location.hash="";render()};
+  document.getElementById("resetLink").onclick=function(){
+    if(!confirm("Tout effacer (humeurs, historique, lien) ?"))return;
+    state=null;B=null;try{localStorage.removeItem("pstecy-state");localStorage.removeItem("pstecy-bucket");localStorage.removeItem("pstecy-role")}catch(e){}
+    roleMem=null;location.hash="";localMode=false;banner(null);render();
+  };
+  schedule();
+})();
+</script>
+</body>
+</html>
